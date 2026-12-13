@@ -5,8 +5,9 @@ description: >-
   with tekartik_google_auth_flutter: tekartikGoogleAuthServiceFlutter,
   TekartikGoogleAuthFlutter, TekartikGoogleAuthServiceFlutter,
   TekartikGoogleSignInRenderButton, webSignInButton(),
-  tekartikGoogleAuthInitializeGsi(), the underlying google_sign_in
-  (googleSignIn, requestScopes, canAccessScopes), getClient() for googleapis,
+  tekartikGoogleAuthInitializeGsi(), the underlying google_sign_in 7
+  (googleSignIn, googleSignInReady, authorizationClient, authorizeScopes),
+  getClient() for googleapis,
   the web/index.html google-signin-client_id meta tag and the
   package:tekartik_google_auth_flutter/google_auth_flutter.dart import.
 ---
@@ -45,11 +46,18 @@ on web. App code keeps talking to the common `TekartikGoogleAuth` api.
 * Options: plain `TekartikGoogleAuthOptions(clientId:, scopes:)`. There is no
   flutter-specific options class, and `clientSecret` is unused here (never
   ship one in an app). `clientId` is the **web** OAuth client id on web; on
-  android/ios the native configuration (SHA-1 client, plist/URL scheme) is the
-  one that counts, so keep the id in a config/flavor file rather than inline.
-* The constructor creates `GoogleSignIn(clientId:, scopes:)` and subscribes to
-  `onCurrentUserChanged`, so `currentUser`/`onCurrentUser` also follow a sign
-  in made directly through `googleSignIn` or through the GSI button.
+  android it is given as the server client id (so the **web** client id too,
+  or empty to use the one of `google-services.json`; without either the
+  android sign in fails), on ios as the client id; the native configuration
+  (SHA-1 client, plist/URL scheme) is needed too, so keep the id in a
+  config/flavor file rather than inline.
+* google_sign_in 7 has one `GoogleSignIn.instance`, initialized once per
+  app: the first auth that signs in (or renders the web button) initializes
+  it with its `clientId`, a later auth with another `clientId` shares it
+  (logged). The constructor subscribes to `authenticationEvents`, so
+  `currentUser`/`onCurrentUser` also follow a sign in made directly through
+  `googleSignIn` or through the GSI button. Await `auth.googleSignInReady`
+  before calling `googleSignIn` yourself.
 * `signIn()` and `signInSilently()` **never throw**: a cancelled or failed
   sign in is logged (`debugTekartikGoogleAuthService = true` to see it; the
   log never prints a token nor the server auth code) and returns `null`.
@@ -59,7 +67,8 @@ on web. App code keeps talking to the common `TekartikGoogleAuth` api.
   portable widget - the GSI rendered button on web, an
   `ElevatedButton.icon` calling `signIn()` elsewhere. `auth.webSignInButton()`
   is the raw web-only widget and throws a `StateError` off the web.
-  `getClient()` only tries `signInSilently()` on web for the same reason.
+  `getClient()` only tries `signInSilently()` on web for the same reason
+  (`googleSignIn.supportsAuthenticate()` is false there).
 * Web configuration: add the client id to `web/index.html`
   ```html
   <meta name="google-signin-client_id"
@@ -73,29 +82,36 @@ on web. App code keeps talking to the common `TekartikGoogleAuth` api.
   directly; it is web only and throws a `StateError` elsewhere.
 * `getClient()` returns an `AuthClient` built by
   `extension_google_sign_in_as_googleapis_auth`, ready for any `googleapis`
-  api; it signs in silently first (interactively off the web) and requests the
-  missing scopes. It returns `null` when the user is not signed in. The auth
+  api; it signs in silently first (interactively off the web), then asks the
+  account `authorizationClient` for the scopes without interaction, then
+  with (`authorizeScopes`: on web a popup, call it from a click). No scope
+  in the options asks for `email` and `profile`. It returns `null` when the
+  user is not signed in or refuses the scopes. The auth
   owns it: `signOut()` and `close()` drop it, never close it yourself.
-* Extra scopes: `auth.googleSignIn` exposes the underlying `GoogleSignIn` for
-  `requestScopes([...])`/`canAccessScopes([...])` (incremental
-  authorization), `disconnect()` or a platform specific call. Not every
-  platform implements `canAccessScopes`, so treat a failure as "request it".
-  Adding a scope to the options instead creates a **different** auth instance.
+* Extra scopes: `auth.googleSignIn` exposes the underlying `GoogleSignIn`;
+  an account (from its `authenticationEvents`) has an `authorizationClient`
+  with `authorizationForScopes([...])` (null when it needs the user) and
+  `authorizeScopes([...])` (incremental authorization), and `googleSignIn`
+  has `disconnect()`. Adding a scope to the options instead creates a
+  **different** auth instance.
 * `close()` is for the end of the app: the service caches one auth per equal
   options, and a closed auth stays in that cache with a closed
   `onCurrentUser`. In a widget, cancel your subscription in `dispose()` and
   leave the auth open.
 * Tests: `flutter test` with `TestWidgetsFlutterBinding.ensureInitialized()`.
   Without a platform plugin only the wiring is testable (the service global,
-  the instance cache, `auth.googleSignIn.scopes`), or set
-  `GoogleSignInPlatform.instance` to a fake (a `GoogleSignInPlatform` with
-  `isMock => true`, from `google_sign_in_platform_interface`) to drive the
-  sign in; use a fake `TekartikGoogleAuth` (see `tekartik_google_auth`'s implementation skill) for
+  the instance cache), or set `GoogleSignInPlatform.instance` to a fake
+  (a class extending `GoogleSignInPlatform` of
+  `google_sign_in_platform_interface` 3, see the package
+  `test/src/fake_google_sign_in_platform.dart`) before the first auth signs
+  in, to drive the sign in and the authorization (flutter tests run as
+  android: the client id arrives as `serverClientId`); use a fake `TekartikGoogleAuth` (see `tekartik_google_auth`'s implementation skill) for
   widget tests, and the shared suite/dev menu of `tekartik_google_auth_test`
   on a device.
 * Anti-patterns: calling `signIn()` on web instead of rendering the button;
-  putting a client secret in the options; creating a `GoogleSignIn` of your
-  own next to the auth; closing the `AuthClient`; using
+  putting a client secret in the options; calling
+  `GoogleSignIn.instance.initialize` yourself next to the auth (it must run
+  once); closing the `AuthClient`; using
   `authViaServiceAccount()` here (unsupported, it throws `UnsupportedError`,
   it is io only).
 

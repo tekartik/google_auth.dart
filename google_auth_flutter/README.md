@@ -4,7 +4,7 @@ Flutter implementation of [`tekartik_google_auth`](../google_auth) (Google
 sign in, an authenticated client for the googleapis), based on
 `google_sign_in`, with the web "Sign in with Google" rendered button.
 
-Runs on Android, iOS and web (the `google_sign_in` 6.x platforms; desktop
+Runs on Android, iOS and web (the `google_sign_in` 7.x platforms; desktop
 needs its own google_sign_in implementation).
 
 ## Getting started
@@ -72,8 +72,9 @@ The whole `TekartikGoogleAuth` api is available (`signIn`, `signInSilently`,
 `signOut`, `currentUser`, `onCurrentUser`, `authReady`, `getClient`,
 `getAuthHeaders`...), plus:
 
-* `googleSignIn`: the underlying `GoogleSignIn` (incremental scopes with
-  `requestScopes`/`canAccessScopes`).
+* `googleSignIn`: the underlying `GoogleSignIn.instance` (await
+  `googleSignInReady` first; incremental scopes through an account
+  `authorizationClient`).
 * `webSignInButton()`: the web only GSI rendered button (throws elsewhere).
 * `TekartikGoogleSignInRenderButton(auth: auth)`: the GSI button on web, a
   plain `ElevatedButton` elsewhere.
@@ -84,6 +85,9 @@ The whole `TekartikGoogleAuth` api is available (`signIn`, `signInSilently`,
 
 * Android and iOS: the native configuration (OAuth client of the app,
   `google-services.json`, `GoogleService-Info.plist` and its URL scheme).
+  On Android the `clientId` of the options is given as the server client
+  id, it must be the **web** client id (or empty, to use the one of
+  `google-services.json`).
 * Web: the web client id in `web/index.html`:
 
   ```html
@@ -103,7 +107,9 @@ The whole `TekartikGoogleAuth` api is available (`signIn`, `signInSilently`,
 * On web, `signIn()` is deprecated by GSI: render the button.
 * Never put a client secret in an app.
 * Adding a scope to the options gives another auth instance: request extra
-  scopes with `googleSignIn.requestScopes`.
+  scopes with `authorizeScopes` on an account `authorizationClient`.
+* `google_sign_in` is initialized once per app, by the first auth that
+  uses it: a second auth with another `clientId` shares that first one.
 * `close()` is for the end of the app; in a widget, cancel your subscription.
 
 The [tekartik-google-auth-flutter-setup skill](skills/tekartik-google-auth-flutter-setup/SKILL.md)

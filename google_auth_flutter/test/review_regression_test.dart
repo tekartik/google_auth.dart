@@ -4,43 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:tekartik_google_auth_flutter/google_auth_flutter.dart';
 
-const _serverAuthCode = 'fake-server-auth-code';
-const _accessToken = 'fake-access-token';
-
-/// A signed in account with a server auth code (Android with a server
-/// client id).
-class _FakeGoogleSignInPlatform extends GoogleSignInPlatform {
-  @override
-  bool get isMock => true;
-
-  @override
-  Future<void> initWithParams(SignInInitParameters params) async {}
-
-  @override
-  Future<GoogleSignInUserData?> signInSilently() async => GoogleSignInUserData(
-    email: 'user@example.com',
-    id: 'user-id',
-    serverAuthCode: _serverAuthCode,
-  );
-
-  @override
-  Future<GoogleSignInTokenData> getTokens({
-    required String email,
-    bool? shouldRecoverAuth,
-  }) async => GoogleSignInTokenData(accessToken: _accessToken);
-
-  @override
-  Future<bool> canAccessScopes(
-    List<String> scopes, {
-    String? accessToken,
-  }) async => true;
-}
+import 'src/fake_google_sign_in_platform.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the debug log prints no server auth code nor token', () async {
-    GoogleSignInPlatform.instance = _FakeGoogleSignInPlatform();
+  test('the debug log prints no token', () async {
+    GoogleSignInPlatform.instance = FakeGoogleSignInPlatform();
     var logs = <String>[];
     debugTekartikGoogleAuthService = true;
     try {
@@ -63,8 +33,9 @@ void main() {
     }
     expect(logs, isNotEmpty);
     for (var line in logs) {
-      expect(line, isNot(contains(_serverAuthCode)));
-      expect(line, isNot(contains(_accessToken)));
+      expect(line, isNot(contains(fakeIdToken)));
+      expect(line, isNot(contains(fakeAccessToken)));
+      expect(line, isNot(contains(fakeServerAuthCode)));
     }
   });
 }

@@ -1,3 +1,17 @@
+## 0.4.0
+
+* **Breaking**: on `google_sign_in` 7 (was 6) and
+  `extension_google_sign_in_as_googleapis_auth` 3, so that it resolves next
+  to `firebase_ui_oauth_google` 3. `googleSignIn` is now
+  `GoogleSignIn.instance` (no `scopes`, `currentUser`, `requestScopes`), await
+  the new `googleSignInReady` before using it. `GoogleSignIn` is initialized
+  once per app, with the client id of the first auth that uses it; on
+  Android that client id is given as the server client id (the web client
+  id, as google_sign_in 6 did).
+* `getClient()` asks the scopes through the account authorization client
+  (`email` and `profile` when the options have none), and returns null when
+  they are refused.
+
 ## 0.3.0
 
 * Moved to its own public repository,
